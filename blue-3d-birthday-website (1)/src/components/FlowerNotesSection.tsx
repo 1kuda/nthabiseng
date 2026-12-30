@@ -375,8 +375,8 @@ export const FlowerNotesSection: React.FC = () => {
     const width = mount.clientWidth || 400;
     const height = mount.clientHeight || 300;
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.3, 7.8);
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 100);
+    camera.position.set(0, 0.2, 9.6);
     camera.lookAt(0, 0.3, 0);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
@@ -489,7 +489,7 @@ export const FlowerNotesSection: React.FC = () => {
       });
 
       camera.position.x = Math.sin(t * 0.12) * 0.25;
-      camera.position.y = 0.3 + Math.sin(t * 0.18) * 0.1;
+      camera.position.y = 0.2 + Math.sin(t * 0.18) * 0.1;
       camera.lookAt(0, 0.3, 0);
       renderer.render(scene, camera);
     };
