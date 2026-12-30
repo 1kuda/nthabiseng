@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { FlowerIntro } from "./components/FlowerIntro";
 import { ThreeBackground } from "./components/ThreeBackground";
@@ -9,6 +8,7 @@ import { HeroSection } from "./components/HeroSection";
 import { OurSongSection } from "./components/OurSongSection";
 import { AgeSection } from "./components/AgeSection";
 import { LoveLetterSection } from "./components/LoveLetterSection";
+import { FlowerNotesSection } from "./components/FlowerNotesSection";
 import { GallerySection } from "./components/GallerySection";
 import { WishCakeSection } from "./components/WishCakeSection";
 import { GirlfriendProposalSection } from "./components/GirlfriendProposalSection";
@@ -57,7 +57,7 @@ export function App() {
       {/* Sparkle Trail following touch/cursor */}
       {introDone && <SparkleTrail />}
 
-      {/* Floating Daniel Caesar Romantic Music Player */}
+      {/* Floating Riky Rick Romantic Music Player */}
       <RomanticAudioPlayer />
 
       {/* "Surprise Lock for Tomorrow" Countdown Modal — waits for the flower to bloom */}
@@ -77,11 +77,14 @@ export function App() {
         {/* PHOTOS FIRST — MEMORY / PHOTO GALLERY SECTION */}
         <GallerySection />
 
-        {/* OUR SONG: the real "Who Knows", starts when she taps to enter */}
+        {/* OUR SONG: the real "You And I", starts when she taps to enter */}
         <OurSongSection />
 
         {/* 2. BIRTHDAY COUNTDOWN / AGE SECTION */}
         <AgeSection />
+
+        {/* 4. BLOOMING FLOWER NOTES — one flower opens into 4 notes */}
+        <FlowerNotesSection />
 
         {/* 3. LOVE LETTER SECTION */}
         <LoveLetterSection />
@@ -100,3 +103,4 @@ export function App() {
 }
 
 export default App;
+ 
