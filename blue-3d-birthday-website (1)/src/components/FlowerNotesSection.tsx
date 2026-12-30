@@ -34,11 +34,13 @@ const NOTES: Note[] = [
 ];
 
 /* ==================================================================
-   Petal geometry — the SAME curved petal surface as the welcoming
-   FlowerIntro. Silhouette narrows at the base, swells mid, points at
-   the tip. Vertex colours paint a deep-blue root melting into a pale
-   rose tip.
+   THE EXACT SAME FLOWER AS THE WELCOMING FlowerIntro.
+   Real curved petal surfaces, vertex colours (blue root → rose tip),
+   rose-heart spiral, stamen filaments + anthers, dew drops, and a
+   glowing iridescent core. Reused verbatim so the note flowers look
+   identical to the one she already loves.
 ================================================================== */
+
 function createPetalGeometry(
   length: number,
   width: number,
@@ -96,7 +98,6 @@ function createPetalGeometry(
   return geo;
 }
 
-/* Delicate vein + sheen texture — same organic petal texture as welcome flower */
 function createPetalTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -131,7 +132,6 @@ function createPetalTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/* Soft radial halo for glow sprites */
 function createGlowTexture(inner: string, mid: string, outer: string): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -155,68 +155,204 @@ const easeOutBack = (t: number) => {
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 };
+const GOLDEN_ANGLE = 2.399963;
 
-/* A single 3D flower — layered petal rings + glowing core, matching the
-   welcoming flower. Returns the group plus an update(bloom) for animation. */
-interface FlowerRig {
+/* Build ONE full welcome-style flower. Returns the group + per-petal rigs for bloom animation. */
+function buildWelcomeFlower(petalTex: THREE.CanvasTexture): {
   group: THREE.Group;
-  update: (t: number, bloom: number) => void;
-  petalMeshes: THREE.Mesh[];
+  petalRigs: Array<{ mesh: THREE.Mesh; closed: number; open: number; delay: number; spin: number }>;
   core: THREE.Mesh;
-  coreMat: THREE.MeshBasicMaterial;
-}
-
-interface FlowerColors {
-  root: THREE.Color;
-  tip: THREE.Color;
-}
-
-function buildFlower(colors: FlowerColors, scale: number): FlowerRig {
+  coreMat: THREE.MeshPhysicalMaterial;
+} {
   const group = new THREE.Group();
-  const petalMeshes: THREE.Mesh[] = [];
+  const petalRigs: Array<{ mesh: THREE.Mesh; closed: number; open: number; delay: number; spin: number }> = [];
 
+  const petalMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    map: petalTex,
+    roughness: 0.3,
+    metalness: 0.02,
+    clearcoat: 1,
+    clearcoatRoughness: 0.24,
+    sheen: 1,
+    sheenColor: new THREE.Color(0xffffff),
+    sheenRoughness: 0.35,
+    iridescence: 0.55,
+    iridescenceIOR: 1.35,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.98,
+    emissive: new THREE.Color(0x1b3a7a),
+    emissiveIntensity: 0.14,
+  });
+
+  const blueDeep = new THREE.Color(0x1e4fd0);
+  const blueMid = new THREE.Color(0x5fa3f7);
+  const blueSoft = new THREE.Color(0x93c5fd);
+  const roseMid = new THREE.Color(0xf472b6);
+  const roseSoft = new THREE.Color(0xfbcfe8);
+  const cream = new THREE.Color(0xfff1f7);
+
+  /* Layered bloom rings — identical geometry + colour ramp to the welcome flower */
   const layers = [
-    { count: 9, length: 1.85, width: 0.72, cup: 0.95, bend: 0.17, twist: 0.1, closed: 0.06, open: 1.42, delay: 0.0 },
-    { count: 8, length: 1.5, width: 0.6, cup: 0.9, bend: 0.15, twist: 0.12, closed: 0.14, open: 1.08, delay: 0.15 },
-    { count: 7, length: 1.15, width: 0.5, cup: 0.85, bend: 0.14, twist: 0.14, closed: 0.22, open: 0.78, delay: 0.3 },
-    { count: 6, length: 0.88, width: 0.4, cup: 0.8, bend: 0.12, twist: 0.15, closed: 0.3, open: 0.52, delay: 0.45 },
+    { count: 9, length: 1.85, width: 0.72, cup: 0.95, bend: 0.17, twist: 0.1, closed: 0.06, open: 1.42, delay: 0.5, yOffset: 0, root: blueDeep, tip: blueSoft },
+    { count: 8, length: 1.5, width: 0.6, cup: 0.9, bend: 0.15, twist: 0.12, closed: 0.14, open: 1.08, delay: 0.95, yOffset: 0.06, root: blueMid, tip: roseSoft },
+    { count: 7, length: 1.15, width: 0.5, cup: 0.85, bend: 0.14, twist: 0.14, closed: 0.22, open: 0.78, delay: 1.4, yOffset: 0.12, root: roseMid, tip: cream },
+    { count: 6, length: 0.88, width: 0.4, cup: 0.8, bend: 0.12, twist: 0.15, closed: 0.3, open: 0.52, delay: 1.8, yOffset: 0.18, root: roseSoft, tip: cream },
   ];
 
   layers.forEach((layer, li) => {
-    const root = li === 0 ? colors.root : colors.root.clone().lerp(colors.tip, li * 0.18);
-    const tip = li >= 2 ? colors.tip : colors.root.clone().lerp(colors.tip, 0.5 + li * 0.15);
-    const geo = createPetalGeometry(layer.length, layer.width, layer.cup, layer.bend, layer.twist, root, tip);
-    const mesh = new THREE.Mesh(geo, petalMaterial);
-    mesh.position.y = layer.length * 0.5 + li * 0.04;
-    mesh.userData = { closed: layer.closed, open: layer.open, delay: layer.delay, spin: li * 0.7 };
-    group.add(mesh);
-    petalMeshes.push(mesh);
+    const geo = createPetalGeometry(layer.length, layer.width, layer.cup, layer.bend, layer.twist, layer.root, layer.tip);
+    for (let i = 0; i < layer.count; i++) {
+      const pivot = new THREE.Group();
+      pivot.rotation.y = (i / layer.count) * Math.PI * 2 + li * 0.4;
+      pivot.position.y = layer.yOffset;
+      pivot.rotation.z = (Math.random() - 0.5) * 0.07;
+
+      const mesh = new THREE.Mesh(geo, petalMaterial);
+      mesh.rotation.x = layer.closed;
+      mesh.scale.setScalar(0.45);
+      pivot.add(mesh);
+      group.add(pivot);
+
+      petalRigs.push({
+        mesh,
+        closed: layer.closed,
+        open: layer.open,
+        delay: layer.delay + Math.random() * 0.3,
+        spin: Math.random() * Math.PI * 2,
+      });
+    }
   });
 
-  group.scale.setScalar(scale);
-  return { group, update: () => {}, petalMeshes, core: new THREE.Mesh(), coreMat: new THREE.MeshBasicMaterial() };
-}
+  /* Rose-heart: golden-angle spiral of cupped petals */
+  const heartCount = 13;
+  const heartGeo = createPetalGeometry(0.72, 0.33, 0.78, 0.1, 0.18, roseMid, cream);
+  for (let i = 0; i < heartCount; i++) {
+    const r = 0.14 + 0.13 * Math.sqrt(i);
+    const angle = i * GOLDEN_ANGLE;
 
-/* Shared physical petal material — same glossy look as the welcome flower */
-const petalMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0xffffff,
-  vertexColors: true,
-  map: createPetalTexture(),
-  roughness: 0.3,
-  metalness: 0.02,
-  clearcoat: 1,
-  clearcoatRoughness: 0.24,
-  sheen: 1,
-  sheenColor: new THREE.Color(0xffffff),
-  sheenRoughness: 0.35,
-  iridescence: 0.55,
-  iridescenceIOR: 1.35,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.98,
-  emissive: new THREE.Color(0x1b3a7a),
-  emissiveIntensity: 0.14,
-});
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(angle) * r * 0.5, 0.2 + i * 0.018, Math.sin(angle) * r * 0.5);
+    pivot.rotation.y = -angle;
+
+    const mesh = new THREE.Mesh(heartGeo, petalMaterial);
+    mesh.rotation.x = 0.52;
+    mesh.scale.setScalar(0.4);
+    pivot.add(mesh);
+    group.add(pivot);
+
+    petalRigs.push({
+      mesh,
+      closed: 0.52,
+      open: 1.0 + (i % 3) * 0.12,
+      delay: 2.1 + i * 0.06,
+      spin: Math.random() * Math.PI * 2,
+    });
+  }
+
+  /* Sepals */
+  const sepalGeo = createPetalGeometry(1.15, 0.3, 0.62, 0.32, 0.05, new THREE.Color(0x0b5f7a), new THREE.Color(0x22b8cf));
+  const sepalMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.48,
+    metalness: 0.12,
+    side: THREE.DoubleSide,
+  });
+  for (let i = 0; i < 6; i++) {
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (i / 6) * Math.PI * 2 + 0.28;
+    const mesh = new THREE.Mesh(sepalGeo, sepalMat);
+    mesh.rotation.x = 2.0;
+    pivot.add(mesh);
+    group.add(pivot);
+  }
+
+  /* Core: glowing iridescent heart + stamen filaments + anthers */
+  const coreGroup = new THREE.Group();
+  coreGroup.position.y = 0.34;
+  group.add(coreGroup);
+
+  const coreGeo = new THREE.IcosahedronGeometry(0.26, 3);
+  const coreMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfde2ef,
+    emissive: 0xf9a8d4,
+    emissiveIntensity: 1.0,
+    roughness: 0.22,
+    metalness: 0.08,
+    clearcoat: 1,
+    iridescence: 0.8,
+  });
+  const core = new THREE.Mesh(coreGeo, coreMat);
+  coreGroup.add(core);
+
+  const antherGeo = new THREE.SphereGeometry(0.06, 10, 10);
+  const antherMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7d6,
+    emissive: 0xbfdbfe,
+    emissiveIntensity: 0.85,
+    roughness: 0.28,
+    metalness: 0.65,
+  });
+  const filamentMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x93c5fd,
+    emissiveIntensity: 0.35,
+    roughness: 0.4,
+    metalness: 0.3,
+  });
+
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    const radius = 0.22 + (i % 4) * 0.055;
+    const height = 0.24 + (i % 3) * 0.07;
+
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(Math.cos(angle) * 0.08, 0, Math.sin(angle) * 0.08),
+      new THREE.Vector3(Math.cos(angle) * radius * 1.3, height * 0.7, Math.sin(angle) * radius * 1.3),
+      new THREE.Vector3(Math.cos(angle) * radius * 1.9, height, Math.sin(angle) * radius * 1.9)
+    );
+    const tube = new THREE.TubeGeometry(curve, 8, 0.016, 6, false);
+    coreGroup.add(new THREE.Mesh(tube, filamentMat));
+
+    const anther = new THREE.Mesh(antherGeo, antherMat);
+    anther.position.copy(curve.getPoint(1));
+    coreGroup.add(anther);
+  }
+
+  /* Dew drops on some petals */
+  const dewGeo = new THREE.SphereGeometry(0.055, 12, 12);
+  const dewMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.02,
+    metalness: 0.0,
+    clearcoat: 1,
+    iridescence: 1,
+    iridescenceIOR: 1.4,
+    iridescenceThicknessRange: [100, 500],
+    transparent: true,
+    opacity: 0.82,
+    emissive: 0x93c5fd,
+    emissiveIntensity: 0.25,
+  });
+  petalRigs.forEach((rig, idx) => {
+    if (idx % 3 !== 0) return;
+    for (let k = 0; k < 2; k++) {
+      const drop = new THREE.Mesh(dewGeo, dewMat);
+      drop.position.set(
+        (Math.random() - 0.5) * 0.25,
+        0.5 + Math.random() * 0.6,
+        (Math.random() - 0.5) * 0.2
+      );
+      drop.scale.setScalar(0.6 + Math.random() * 0.8);
+      rig.mesh.add(drop);
+    }
+  });
+
+  return { group, petalRigs, core, coreMat };
+}
 
 export const FlowerNotesSection: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -224,11 +360,8 @@ export const FlowerNotesSection: React.FC = () => {
   const [activeNote, setActiveNote] = useState<Note | null>(null);
 
   const bloomedRef = useRef(false);
-  const flowersRef = useRef<FlowerRig[]>([]);
-  const coresRef = useRef<THREE.Mesh[]>([]);
-  const coreMatsRef = useRef<THREE.MeshBasicMaterial[]>([]);
+  const flowerDataRef = useRef<Array<{ group: THREE.Group; petalRigs: any[]; core: THREE.Mesh; coreMat: THREE.MeshPhysicalMaterial; baseY: number; noteIdx: number }>>([]);
   const glowSpritesRef = useRef<THREE.Sprite[]>([]);
-  const noteIndexRef = useRef<number[]>([]);
 
   useEffect(() => {
     bloomedRef.current = bloomed;
@@ -239,11 +372,11 @@ export const FlowerNotesSection: React.FC = () => {
     if (!mount) return;
 
     const scene = new THREE.Scene();
-    const width = mount.clientWidth;
-    const height = mount.clientHeight;
+    const width = mount.clientWidth || 400;
+    const height = mount.clientHeight || 300;
 
     const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
-    camera.position.set(0, 1.4, 7.2);
+    camera.position.set(0, 1.2, 7.4);
     camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
@@ -253,7 +386,7 @@ export const FlowerNotesSection: React.FC = () => {
     renderer.toneMappingExposure = 1.22;
     mount.appendChild(renderer.domElement);
 
-    /* ---- Lighting — matching the welcoming flower ---- */
+    /* Lighting — same as welcome flower */
     scene.add(new THREE.AmbientLight(0x5b83c9, 0.7));
     const blueKey = new THREE.DirectionalLight(0xd6e9ff, 2.1);
     blueKey.position.set(5, 9, 8);
@@ -268,156 +401,102 @@ export const FlowerNotesSection: React.FC = () => {
     underGlow.position.set(0, -2.6, 2.6);
     scene.add(underGlow);
 
-    /* ---- 4 flowers: 1 main center + 3 around ---- */
-    const blueDeep = new THREE.Color(0x1e4fd0);
-    const blueMid = new THREE.Color(0x5fa3f7);
-    const blueSoft = new THREE.Color(0x93c5fd);
-    const roseMid = new THREE.Color(0xf472b6);
-    const roseSoft = new THREE.Color(0xfbcfe8);
-    const cream = new THREE.Color(0xfff1f7);
+    const petalTex = createPetalTexture();
+    const glowTex = createGlowTexture("rgba(244,114,182,0.55)", "rgba(147,197,253,0.25)", "rgba(147,197,253,0)");
 
-    const palettes: FlowerColors[] = [
-      { root: roseMid, tip: cream },
-      { root: blueMid, tip: roseSoft },
-      { root: blueDeep, tip: blueSoft },
-      { root: blueMid, tip: roseSoft },
-    ];
-    // positions: center + 3 around in a triangle
+    /* 4 flowers — 1 main center + 3 around, each a full welcome flower */
     const positions = [
       new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-2.1, 0.1, -0.6),
-      new THREE.Vector3(2.1, 0.1, -0.6),
-      new THREE.Vector3(0, 0.1, 1.6),
+      new THREE.Vector3(-2.3, 0.2, -0.7),
+      new THREE.Vector3(2.3, 0.2, -0.7),
+      new THREE.Vector3(0, 0.2, 1.7),
     ];
-    const scales = [1.0, 0.62, 0.62, 0.62];
+    const scales = [1.0, 0.6, 0.6, 0.6];
 
-    const glowTex = createGlowTexture("rgba(244,114,182,0.55)", "rgba(147,197,253,0.25)", "rgba(147,197,253,0)");
-    const coreGlowTex = createGlowTexture("rgba(255,241,247,0.9)", "rgba(251,207,232,0.4)", "rgba(251,207,232,0)");
-
-    flowersRef.current = [];
-    coresRef.current = [];
-    coreMatsRef.current = [];
+    flowerDataRef.current = [];
     glowSpritesRef.current = [];
 
-    palettes.forEach((colors, i) => {
-      const rig = buildFlower(colors, scales[i]);
-      rig.group.position.copy(positions[i]);
-      scene.add(rig.group);
-      flowersRef.current.push(rig);
+    positions.forEach((pos, i) => {
+      const { group, petalRigs, core, coreMat } = buildWelcomeFlower(petalTex);
+      group.position.copy(pos);
+      group.scale.setScalar(scales[i]);
+      scene.add(group);
+      flowerDataRef.current.push({ group, petalRigs, core, coreMat, baseY: pos.y, noteIdx: i });
 
-      /* glowing core */
-      const coreGeo = new THREE.SphereGeometry(0.22, 24, 24);
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: 0xfff1f7,
-        transparent: true,
-        opacity: 0.95,
-        blending: THREE.AdditiveBlending,
-      });
-      const core = new THREE.Mesh(coreGeo, coreMat);
-      core.position.copy(positions[i]);
-      core.position.y += 0.55;
-      scene.add(core);
-      coresRef.current.push(core);
-      coreMatsRef.current.push(coreMat);
-
-      /* back halo sprite */
-      const spriteMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending });
+      const spriteMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
       const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.copy(positions[i]);
+      sprite.position.copy(pos);
       sprite.scale.setScalar(3.2);
       scene.add(sprite);
       glowSpritesRef.current.push(sprite);
-
-      noteIndexRef.current.push(i);
     });
 
-    /* ---- Raycasting: tap a flower to open its note ---- */
+    /* Tap a flower to open its note */
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let hovered = -1;
-
     const onPointer = (e: PointerEvent) => {
+      if (!bloomedRef.current) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      if (!bloomedRef.current) return;
       raycaster.setFromCamera(pointer, camera);
-      const targets = flowersRef.current.map((f) => f.group);
+      const targets = flowerDataRef.current.map((f) => f.group);
       const hits = raycaster.intersectObjects(targets, true);
       if (hits.length > 0) {
         const obj = hits[0].object;
         let idx = -1;
-        flowersRef.current.forEach((f, i) => {
-          f.group.traverse((o) => {
-            if (o === obj) idx = i;
-          });
+        flowerDataRef.current.forEach((f, i) => {
+          f.group.traverse((o) => { if (o === obj) idx = i; });
         });
-        if (idx >= 0) {
-          setActiveNote(NOTES[noteIndexRef.current[idx]]);
-        }
+        if (idx >= 0) setActiveNote(NOTES[idx]);
       }
     };
     renderer.domElement.addEventListener("pointerdown", onPointer);
 
-    /* ---- Animation loop ---- */
+    /* Animation loop */
     let frameId = 0;
     const clock = new THREE.Clock();
-
     const animate = () => {
       frameId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-      const bloomTarget = bloomedRef.current ? 1 : 0;
-      const bloom = clamp01((t * 0.4 - 0.2) * bloomTarget + (bloomedRef.current ? 0 : 0));
-      const b = bloomedRef.current ? easeOutCubic(clamp01((t - 0.2) / 2.6)) : 0;
+      const b = bloomedRef.current ? easeOutCubic(clamp01((t - 0.2) / 2.8)) : 0;
 
-      flowersRef.current.forEach((rig, i) => {
-        const baseY = positions[i].y;
-        const bob = Math.sin(t * 0.65 + i) * 0.12;
-        rig.group.position.y = baseY + bob;
-        rig.group.rotation.y = t * 0.16 + i * 0.3;
-        rig.group.rotation.z = Math.sin(t * 0.4 + i) * 0.03;
-        rig.group.scale.setScalar(scales[i] * (0.55 + 0.45 * easeOutCubic(clamp01((t - 0.3) / 2.6))));
+      flowerDataRef.current.forEach((f, i) => {
+        f.group.position.y = f.baseY + Math.sin(t * 0.65 + i) * 0.12;
+        f.group.rotation.y = t * 0.16 + i * 0.3;
+        f.group.rotation.z = Math.sin(t * 0.4 + i) * 0.03;
+        f.group.scale.setScalar(scales[i] * (0.55 + 0.45 * easeOutCubic(clamp01((t - 0.2) / 2.6))));
 
-        rig.petalMeshes.forEach((mesh) => {
-          const ud = mesh.userData as { closed: number; open: number; delay: number; spin: number };
-          const p = clamp01((t - ud.delay) / 2.6);
+        f.petalRigs.forEach((rig) => {
+          const p = clamp01((t - rig.delay) / 2.6);
           const e = easeOutBack(p);
-          mesh.rotation.x = ud.closed + (ud.open - ud.closed) * e * (bloomedRef.current ? 1 : 0.0);
-          mesh.scale.setScalar(0.45 + 0.55 * easeOutCubic(p) * (bloomedRef.current ? 1 : 0.2));
-          mesh.rotation.z = Math.sin(t * 0.8 + ud.spin) * 0.03;
+          rig.mesh.rotation.x = rig.closed + (rig.open - rig.closed) * e * (bloomedRef.current ? 1 : 0);
+          rig.mesh.scale.setScalar((0.45 + 0.55 * easeOutCubic(p)) * (bloomedRef.current ? 1 : 0.2));
+          rig.mesh.rotation.z = Math.sin(t * 0.8 + rig.spin) * 0.03;
         });
-      });
 
-      /* cores pulse */
-      coresRef.current.forEach((core, i) => {
         const pulse = 1 + Math.sin(t * 2.1 + i) * 0.08;
-        const scale = scales[i] * pulse * (0.65 + 0.35 * b);
-        core.scale.setScalar(scale);
-        coreMatsRef.current[i].opacity = 0.5 + b * 0.85 + Math.sin(t * 2.1 + i) * 0.12;
-        coresRef.current[i].rotation.y = -t * 0.45;
+        f.core.scale.setScalar(pulse * (0.65 + 0.35 * b));
+        f.coreMat.emissiveIntensity = 0.5 + b * 0.85 + Math.sin(t * 2.1 + i) * 0.12;
       });
 
-      /* halos */
       glowSpritesRef.current.forEach((sprite, i) => {
         sprite.material.opacity = 0.12 + b * 0.42;
         const gs = (i === 0 ? 4.2 : 2.6) + b * 1.2 + Math.sin(t * 1.2) * 0.3;
         sprite.scale.set(gs, gs, 1);
-        sprite.position.y = positions[i].y + Math.sin(t * 0.65 + i) * 0.12;
+        sprite.position.y = flowerDataRef.current[i].baseY + Math.sin(t * 0.65 + i) * 0.12;
       });
 
-      /* subtle camera sway */
       camera.position.x = Math.sin(t * 0.12) * 0.3;
-      camera.position.y = 1.4 + Math.sin(t * 0.18) * 0.12;
+      camera.position.y = 1.2 + Math.sin(t * 0.18) * 0.12;
       camera.lookAt(0, 0.1, 0);
-
       renderer.render(scene, camera);
     };
     animate();
 
     const onResize = () => {
-      const w = mount.clientWidth;
-      const h = mount.clientHeight;
+      const w = mount.clientWidth || 400;
+      const h = mount.clientHeight || 300;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -432,9 +511,6 @@ export const FlowerNotesSection: React.FC = () => {
       renderer.dispose();
     };
   }, []);
-
-  const main = NOTES.find((n) => n.isMain) ?? NOTES[0];
-  const others = NOTES.filter((n) => !n.isMain);
 
   return (
     <section
@@ -454,16 +530,15 @@ export const FlowerNotesSection: React.FC = () => {
         Notes For You, In Bloom 🌹💙
       </h2>
       <p className="text-sm sm:text-base text-sky-200/85 max-w-xl mx-auto mb-12 font-light leading-relaxed">
-        Tap the flower below and it will open into four — one for each note I wrote for you.
+        Tap the garden below and it will open into four flowers — one for each note I wrote for you.
       </p>
 
-      {/* The 3D flower garden */}
+      {/* The 3D flower garden — exact same flowers as the welcome screen */}
       <div
         ref={mountRef}
-        className="relative mx-auto w-full aspect-[4/3] sm:aspect-square max-w-xl rounded-3xl overflow-hidden bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.18)_0%,transparent_56%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.16)_0%,transparent_56%),linear-gradient(180deg,#04132c_0%,#082552_100%)] cursor-pointer"
+        className="relative mx-auto w-full aspect-square max-w-xl rounded-3xl overflow-hidden cursor-pointer bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.18)_0%,transparent_56%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.16)_0%,transparent_56%),linear-gradient(180deg,#04132c_0%,#082552_100%)]"
       />
 
-      {/* Tap hint (shown until bloomed) */}
       {!bloomed && (
         <button
           onClick={() => setBloomed(true)}
@@ -474,7 +549,6 @@ export const FlowerNotesSection: React.FC = () => {
         </button>
       )}
 
-      {/* Note modal */}
       {activeNote && (
         <div
           onClick={() => setActiveNote(null)}
