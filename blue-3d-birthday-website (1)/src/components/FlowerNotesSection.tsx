@@ -32,98 +32,119 @@ const NOTES: Note[] = [
   },
 ];
 
-/* A soft blur filter for the glow behind each bloom */
-const FILTER_ID = "soft-glow";
-
-/* An elegant, layered bloom drawn with SVG.
-   Uses layered petals + radial gradients + soft glow so it reads as a real flower,
-   not a cartoon. `open` blooms the petals outward. */
-const Flower: React.FC<{
+/* A realistic 3D paper-rose built from layered SVG petals.
+   Each petal has a linear shading gradient (light highlight → deep shadow)
+   plus a sheen highlight, layered petals create depth, and a soft drop
+   shadow grounds the bloom so it reads as 3D — like the paper roses photo. */
+const Rose: React.FC<{
   open: boolean;
-  petalA: string; // light petal edge
-  petalB: string; // deep petal base
-  centerA: string; // center light
-  centerB: string; // center deep
+  light: string;
+  mid: string;
+  deep: string;
+  center: string;
   size?: number;
-}> = ({ open, petalA, petalB, centerA, centerB, size = 120 }) => {
-  const gradId = `petal-${centerB.replace(/[^a-z0-9]/gi, "")}`;
-  const centerId = `center-${centerB.replace(/[^a-z0-9]/gi, "")}`;
-  const petals = 12;
-  const rings = [
-    { count: 12, rx: 16, ry: 40, scale: 1, opacity: 0.9 },
-    { count: 8, rx: 12, ry: 28, scale: 0.7, opacity: 0.95 },
-    { count: 6, rx: 8, ry: 18, scale: 0.45, opacity: 1 },
+}> = ({ open, light, mid, deep, center, size = 140 }) => {
+  const uid = deep.replace(/[^a-z0-9]/gi, "");
+  const shadeId = `shade-${uid}`;
+  const sheenId = `sheen-${uid}`;
+  const coreId = `core-${uid}`;
+
+  // Petal path — a rounded rose petal pointing up from the center (60,60)
+  const petal = "M60,60 C46,56 40,42 42,28 C44,18 52,10 60,12 C68,10 76,18 78,28 C80,42 74,56 60,60 Z";
+
+  // Layered petal sets: outer (large, open), mid, inner (tight)
+  const layers = [
+    { count: 7, rx: 1, scale: 1, color: light, opacity: 0.95 },
+    { count: 6, rx: 1, scale: 0.78, color: mid, opacity: 1 },
+    { count: 5, rx: 1, scale: 0.55, color: deep, opacity: 1 },
   ];
+
+  const budScale = 0.3;
 
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 120 120"
-      style={{ overflow: "visible", filter: `drop-shadow(0 6px 14px rgba(0,0,0,0.25))` }}
+      style={{ overflow: "visible", filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.35))" }}
     >
       <defs>
-        <radialGradient id={gradId} cx="50%" cy="100%" r="90%">
-          <stop offset="0%" stopColor={petalA} stopOpacity="0.95" />
-          <stop offset="60%" stopColor={petalB} stopOpacity="1" />
-          <stop offset="100%" stopColor={petalB} stopOpacity="0.85" />
+        {/* Petal shading: bright highlight at the top-left, deep shadow toward base/edge */}
+        <linearGradient id={shadeId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={light} />
+          <stop offset="55%" stopColor={mid} />
+          <stop offset="100%" stopColor={deep} />
+        </linearGradient>
+        {/* Sheen highlight on each petal */}
+        <linearGradient id={sheenId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
+          <stop offset="60%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        {/* Core spiral center */}
+        <radialGradient id={coreId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={center} />
+          <stop offset="100%" stopColor={deep} />
         </radialGradient>
-        <radialGradient id={centerId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={centerA} />
-          <stop offset="100%" stopColor={centerB} />
-        </radialGradient>
-        <filter id={FILTER_ID} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
       </defs>
 
-      {/* Outer soft glow halo */}
-      <circle cx="60" cy="60" r="52" fill={petalB} opacity="0.18" filter={`url(#${FILTER_ID})`} />
+      {/* Soft grounding shadow under the whole bloom */}
+      <ellipse cx="60" cy="70" rx="30" ry="8" fill="rgba(0,0,0,0.28)" opacity="0.5" />
 
-      {/* Petal rings — outer, then inner, for depth */}
-      {rings.map((ring, ringIdx) =>
-        Array.from({ length: ring.count }).map((_, i) => {
-          const angle = (360 / ring.count) * i + ringIdx * 8;
-          const petalLen = 40 * ring.scale;
-          const closedScale = 0.28 + ringIdx * 0.06;
-          const scale = open ? 1 : closedScale;
+      {/* Petal layers */}
+      {layers.map((layer, li) =>
+        Array.from({ length: layer.count }).map((_, i) => {
+          const angle = (360 / layer.count) * i + li * 10;
+          const scale = open ? layer.scale : layer.scale * budScale;
           return (
-            <ellipse
-              key={`${ringIdx}-${i}`}
-              cx="60"
-              cy={60 - petalLen * 0.42}
-              rx={ring.rx * ring.scale}
-              ry={ring.ry * ring.scale}
-              fill={`url(#${gradId})`}
-              opacity={ring.opacity}
-              transform={`rotate(${angle} 60 60)`}
-              style={{
-                transformOrigin: "60px 60px",
-                transition: "transform 800ms ease, opacity 800ms ease",
-                transform: `rotate(${angle} 60 60) scale(${scale})`,
-              }}
-            />
+            <g key={`${li}-${i}`}>
+              <path
+                d={petal}
+                fill={`url(#${shadeId})`}
+                stroke={deep}
+                strokeWidth="1"
+                opacity={layer.opacity}
+                transform={`rotate(${angle} 60 60) scale(${scale})`}
+                transform-origin="60px 60px"
+                style={{
+                  transformOrigin: "60px 60px",
+                  transition: "transform 800ms ease",
+                  transform: `rotate(${angle} 60 60) scale(${scale})`,
+                }}
+              />
+              {/* Sheen highlight clipped to the petal for a 3D wet-paper look */}
+              <path
+                d={petal}
+                fill={`url(#${sheenId})`}
+                transform={`rotate(${angle} 60 60) scale(${scale})`}
+                transform-origin="60px 60px"
+                style={{
+                  transformOrigin: "60px 60px",
+                  transition: "transform 800ms ease",
+                  transform: `rotate(${angle} 60 60) scale(${scale})`,
+                }}
+              />
+            </g>
           );
         })
       )}
 
-      {/* Center — a soft glowing disc with tiny seed dots for realism */}
-      <circle cx="60" cy="60" r="16" fill={`url(#${centerId})`} />
-      <circle cx="60" cy="60" r="16" fill={centerA} opacity="0.35" filter={`url(#${FILTER_ID})`} />
-      {Array.from({ length: 8 }).map((_, i) => {
-        const angle = (360 / 8) * i;
-        const r = 8;
-        return (
-          <circle
-            key={i}
-            cx={60 + r * Math.cos((angle * Math.PI) / 180)}
-            cy={60 + r * Math.sin((angle * Math.PI) / 180)}
-            r="1.6"
-            fill={centerB}
-            opacity="0.6"
-          />
-        );
-      })}
+      {/* Tightly wrapped spiral center — the heart of the rose */}
+      <g transform="translate(60,60)">
+        {Array.from({ length: 5 }).map((_, i) => {
+          const a = (360 / 5) * i;
+          return (
+            <path
+              key={i}
+              d="M0,0 C-6,-4 -8,-12 -2,-16 C6,-18 10,-10 4,-2 C2,-4 -2,-4 0,0 Z"
+              fill={`url(#${coreId})`}
+              stroke={deep}
+              strokeWidth="0.8"
+              transform={`rotate(${a})`}
+            />
+          );
+        })}
+        <circle cx="0" cy="-4" r="5" fill={center} stroke={deep} strokeWidth="0.8" />
+      </g>
     </svg>
   );
 };
@@ -141,32 +162,32 @@ export const FlowerNotesSection: React.FC = () => {
     "bottom-0 left-1/2 -translate-x-1/2 sm:bottom-0 sm:left-1/2",
   ];
 
-  // Elegant, soft color palettes for each bloom
-  const mainBloom = {
-    petalA: "#fbcfe8",
-    petalB: "#ec4899",
-    centerA: "#fef9c3",
-    centerB: "#f59e0b",
+  // Rich 3D rose palettes — light / mid / deep shading for each
+  const mainRose = {
+    light: "#fda4d1",
+    mid: "#ec4899",
+    deep: "#be185d",
+    center: "#fde68a",
   };
-  const sideBloomA = {
-    petalA: "#bae6fd",
-    petalB: "#38bdf8",
-    centerA: "#fef3c7",
-    centerB: "#f97316",
+  const sideRoseA = {
+    light: "#7dd3fc",
+    mid: "#38bdf8",
+    deep: "#0284c7",
+    center: "#fcd34d",
   };
-  const sideBloomB = {
-    petalA: "#e9d5ff",
-    petalB: "#a78bfa",
-    centerA: "#fef3c7",
-    centerB: "#f472b6",
+  const sideRoseB = {
+    light: "#d8b4fe",
+    mid: "#a78bfa",
+    deep: "#7c3aed",
+    center: "#fcd34d",
   };
-  const sideBloomC = {
-    petalA: "#fecaca",
-    petalB: "#fb7185",
-    centerA: "#fef9c3",
-    centerB: "#f59e0b",
+  const sideRoseC = {
+    light: "#fdba74",
+    mid: "#fb923c",
+    deep: "#ea580c",
+    center: "#fde68a",
   };
-  const sideBlooms = [sideBloomA, sideBloomB, sideBloomC];
+  const sideRoses = [sideRoseA, sideRoseB, sideRoseC];
 
   return (
     <section
@@ -185,26 +206,26 @@ export const FlowerNotesSection: React.FC = () => {
       </div>
 
       <h2 className="text-3xl sm:text-5xl font-serif-romantic font-bold text-sky-100 mb-3 glow-blue-text">
-        Notes For You, In Bloom 🌷💙
+        Notes For You, In Bloom 🌹💙
       </h2>
       <p className="text-sm sm:text-base text-sky-200/85 max-w-xl mx-auto mb-12 font-light leading-relaxed">
-        Tap the flower below and it will open into four — one for each note I wrote for you.
+        Tap the rose below and it will open into four — one for each note I wrote for you.
       </p>
 
       {/* The bloom garden */}
       <div className="relative mx-auto w-fit min-h-[360px] sm:min-h-[400px]">
         {bloomed ? (
           <>
-            {/* Main (Bible verse) bloom — center, largest, with a warm glow */}
+            {/* Main (Bible verse) rose — center, largest */}
             <button
               onClick={() => setActiveNote(main)}
               className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 group"
               aria-label="Open main note"
             >
               <div className="relative">
-                <div className="absolute inset-0 rounded-full bg-amber-300/30 blur-3xl group-hover:bg-amber-300/50 transition-colors duration-500" />
+                <div className="absolute inset-0 rounded-full bg-pink-400/25 blur-3xl group-hover:bg-pink-400/45 transition-colors duration-500" />
                 <div className="relative animate-float-gentle">
-                  <Flower open {...mainBloom} size={170} />
+                  <Rose open {...mainRose} size={180} />
                 </div>
                 <div className="absolute inset-0 flex items-end justify-center pb-4 pointer-events-none">
                   <span className="text-[10px] sm:text-xs font-semibold text-slate-900/80 bg-white/80 rounded-full px-2.5 py-0.5 shadow backdrop-blur-sm">
@@ -214,7 +235,7 @@ export const FlowerNotesSection: React.FC = () => {
               </div>
             </button>
 
-            {/* The 3 surrounding blooms */}
+            {/* The 3 surrounding roses */}
             {others.map((note, i) => (
               <button
                 key={note.id}
@@ -223,9 +244,12 @@ export const FlowerNotesSection: React.FC = () => {
                 aria-label={`Open ${note.title}`}
               >
                 <div className="relative">
-                  <div className="absolute inset-0 rounded-full bg-sky-300/25 blur-xl group-hover:bg-sky-300/45 transition-colors duration-500" />
-                  <div className="relative animate-float-gentle" style={{ animationDelay: `${i * 0.4}s` }}>
-                    <Flower open {...sideBlooms[i]} size={110} />
+                  <div className="absolute inset-0 rounded-full bg-sky-300/20 blur-xl group-hover:bg-sky-300/40 transition-colors duration-500" />
+                  <div
+                    className="relative animate-float-gentle"
+                    style={{ animationDelay: `${i * 0.4}s` }}
+                  >
+                    <Rose open {...sideRoses[i]} size={115} />
                   </div>
                 </div>
               </button>
@@ -235,16 +259,16 @@ export const FlowerNotesSection: React.FC = () => {
           <button
             onClick={() => setBloomed(true)}
             className="block mx-auto group"
-            aria-label="Bloom the flower"
+            aria-label="Bloom the rose"
           >
             <div className="relative">
               <div className="absolute inset-0 rounded-full bg-pink-400/30 blur-3xl group-hover:bg-pink-400/50 transition-colors duration-500 animate-pulse" />
               <div className="relative animate-float-gentle">
-                <Flower open {...mainBloom} size={150} />
+                <Rose open {...mainRose} size={160} />
               </div>
             </div>
             <p className="mt-6 text-sm text-sky-200/90 font-light animate-pulse">
-              Tap the flower to bloom 🌷
+              Tap the rose to bloom 🌹
             </p>
           </button>
         )}
@@ -268,15 +292,15 @@ export const FlowerNotesSection: React.FC = () => {
               <X className="w-5 h-5 text-pink-300" />
             </button>
 
-            {/* Small flower badge */}
+            {/* Small rose badge */}
             <div className="flex justify-center mb-4">
-              <Flower
+              <Rose
                 open
-                petalA={activeNote.isMain ? mainBloom.petalA : sideBloomA.petalA}
-                petalB={activeNote.isMain ? mainBloom.petalB : sideBloomA.petalB}
-                centerA={activeNote.isMain ? mainBloom.centerA : sideBloomA.centerA}
-                centerB={activeNote.isMain ? mainBloom.centerB : sideBloomA.centerB}
-                size={70}
+                light={activeNote.isMain ? mainRose.light : sideRoseA.light}
+                mid={activeNote.isMain ? mainRose.mid : sideRoseA.mid}
+                deep={activeNote.isMain ? mainRose.deep : sideRoseA.deep}
+                center={activeNote.isMain ? mainRose.center : sideRoseA.center}
+                size={72}
               />
             </div>
 
