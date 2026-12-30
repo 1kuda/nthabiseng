@@ -18,7 +18,7 @@ const NOTES: Note[] = [
   {
     id: "beauty",
     title: "Your Beauty",
-    text: "Your beauty is something else. Your eyes draw me towards you. With the way I love braces, they would probably be my fav thing about you, but your eyes, man, your eyes. Looking at them.",
+    text: "Your beauty is something else. Your eyes draw me towards you. With the way I love braces, they would probably be my fav thing about you, but your eyes, man, your eyes. Looking at them. Takes me to another place where only you and me belong.",
   },
   {
     id: "strength",
@@ -534,10 +534,12 @@ export const FlowerNotesSection: React.FC = () => {
         Tap the garden below and it will open into four flowers — one for each note I wrote for you.
       </p>
 
-      {/* The 3D flower garden — exact same flowers as the welcome screen */}
+      {/* The 3D flower garden — exact same flowers as the welcome screen.
+          Translucent background so the blooms float beautifully against the page. */}
       <div
         ref={mountRef}
-        className="relative mx-auto w-full aspect-square max-w-xl rounded-3xl overflow-hidden cursor-pointer bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.18)_0%,transparent_56%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.16)_0%,transparent_56%),linear-gradient(180deg,#04132c_0%,#082552_100%)]"
+        className="relative mx-auto w-full aspect-square max-w-xl rounded-3xl overflow-hidden cursor-pointer bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.10)_0%,transparent_58%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.08)_0%,transparent_58%)] backdrop-blur-sm"
+        style={{ backgroundColor: "rgba(4, 19, 44, 0.25)" }}
       />
 
       {!bloomed && (
