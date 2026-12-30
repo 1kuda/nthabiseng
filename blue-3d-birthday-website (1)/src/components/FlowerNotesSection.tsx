@@ -376,8 +376,8 @@ export const FlowerNotesSection: React.FC = () => {
     const height = mount.clientHeight || 300;
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.4, 8.6);
-    camera.lookAt(0, 0.2, 0);
+    camera.position.set(0, 0.3, 7.8);
+    camera.lookAt(0, 0.3, 0);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(width, height);
@@ -488,9 +488,9 @@ export const FlowerNotesSection: React.FC = () => {
         sprite.position.y = flowerDataRef.current[i].baseY + Math.sin(t * 0.65 + i) * 0.12;
       });
 
-      camera.position.x = Math.sin(t * 0.12) * 0.3;
-      camera.position.y = 0.4 + Math.sin(t * 0.18) * 0.12;
-      camera.lookAt(0, 0.2, 0);
+      camera.position.x = Math.sin(t * 0.12) * 0.25;
+      camera.position.y = 0.3 + Math.sin(t * 0.18) * 0.1;
+      camera.lookAt(0, 0.3, 0);
       renderer.render(scene, camera);
     };
     animate();
@@ -538,8 +538,8 @@ export const FlowerNotesSection: React.FC = () => {
           Translucent background so the blooms float beautifully against the page. */}
       <div
         ref={mountRef}
-        className="relative mx-auto w-full aspect-square max-w-xl rounded-3xl overflow-hidden cursor-pointer bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.10)_0%,transparent_58%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.08)_0%,transparent_58%)] backdrop-blur-sm"
-        style={{ backgroundColor: "rgba(4, 19, 44, 0.25)" }}
+        className="relative mx-auto w-full aspect-square max-w-xl rounded-3xl overflow-hidden cursor-pointer bg-[radial-gradient(ellipse_at_50%_44%,rgba(96,165,250,0.06)_0%,transparent_60%),radial-gradient(ellipse_at_50%_78%,rgba(244,114,182,0.05)_0%,transparent_60%)]"
+        style={{ backgroundColor: "rgba(4, 19, 44, 0.12)" }}
       />
 
       {!bloomed && (
