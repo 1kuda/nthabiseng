@@ -375,9 +375,9 @@ export const FlowerNotesSection: React.FC = () => {
     const width = mount.clientWidth || 400;
     const height = mount.clientHeight || 300;
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
-    camera.position.set(0, 1.2, 7.4);
-    camera.lookAt(0, 0, 0);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 0.4, 8.6);
+    camera.lookAt(0, 0.2, 0);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(width, height);
@@ -404,14 +404,15 @@ export const FlowerNotesSection: React.FC = () => {
     const petalTex = createPetalTexture();
     const glowTex = createGlowTexture("rgba(244,114,182,0.55)", "rgba(147,197,253,0.25)", "rgba(147,197,253,0)");
 
-    /* 4 flowers — 1 main center + 3 around, each a full welcome flower */
+    /* ONE big flower on top with 3 smaller ones branching down along a stem,
+       like a real flower branch — main bloom up top, side blooms along the branch */
     const positions = [
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-2.3, 0.2, -0.7),
-      new THREE.Vector3(2.3, 0.2, -0.7),
-      new THREE.Vector3(0, 0.2, 1.7),
+      new THREE.Vector3(0, 1.9, 0),         // main big flower — top of the branch
+      new THREE.Vector3(-1.9, 0.5, -0.3),  // branch out left
+      new THREE.Vector3(1.9, 0.5, -0.3),   // branch out right
+      new THREE.Vector3(-0.2, -1.3, 0.2),  // branch down the stem
     ];
-    const scales = [1.0, 0.6, 0.6, 0.6];
+    const scales = [1.3, 0.6, 0.6, 0.6];
 
     flowerDataRef.current = [];
     glowSpritesRef.current = [];
@@ -488,8 +489,8 @@ export const FlowerNotesSection: React.FC = () => {
       });
 
       camera.position.x = Math.sin(t * 0.12) * 0.3;
-      camera.position.y = 1.2 + Math.sin(t * 0.18) * 0.12;
-      camera.lookAt(0, 0.1, 0);
+      camera.position.y = 0.4 + Math.sin(t * 0.18) * 0.12;
+      camera.lookAt(0, 0.2, 0);
       renderer.render(scene, camera);
     };
     animate();
