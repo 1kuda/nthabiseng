@@ -8,13 +8,10 @@ import { HeroSection } from "./components/HeroSection";
 import { OurSongSection } from "./components/OurSongSection";
 import { AgeSection } from "./components/AgeSection";
 import { LoveLetterSection } from "./components/LoveLetterSection";
-import { ReasonsSection } from "./components/ReasonsSection";
 import { GallerySection } from "./components/GallerySection";
 import { WishCakeSection } from "./components/WishCakeSection";
 import { GirlfriendProposalSection } from "./components/GirlfriendProposalSection";
 import { FinalSection } from "./components/FinalSection";
-import { LiveCustomizer } from "./components/LiveCustomizer";
-import { Reason, getSavedReasons } from "./data/birthdayData";
 
 export function App() {
   const [isLocked, setIsLocked] = useState(() => {
@@ -26,8 +23,6 @@ export function App() {
     }
     return false;
   });
-
-  const [reasons, setReasons] = useState<Reason[]>(() => getSavedReasons());
 
   // The 3D flower blooms first, then the site (and the surprise lock) reveal
   const [introDone, setIntroDone] = useState(false);
@@ -64,13 +59,6 @@ export function App() {
       {/* Floating Daniel Caesar Romantic Music Player */}
       <RomanticAudioPlayer />
 
-      {/* Live Customizer for Kuda to tailor reasons & photos directly */}
-      {introDone && (
-        <LiveCustomizer
-          onUpdateReasons={(newReasons) => setReasons(newReasons)}
-        />
-      )}
-
       {/* "Surprise Lock for Tomorrow" Countdown Modal — waits for the flower to bloom */}
       {introDone && (
         <SurpriseLockModal
@@ -85,6 +73,9 @@ export function App() {
         {/* 1. HERO SECTION */}
         <HeroSection onOpenSurprise={scrollToSurprise} />
 
+        {/* PHOTOS FIRST — MEMORY / PHOTO GALLERY SECTION */}
+        <GallerySection />
+
         {/* OUR SONG: the real "Who Knows", starts when she taps to enter */}
         <OurSongSection />
 
@@ -93,15 +84,6 @@ export function App() {
 
         {/* 3. LOVE LETTER SECTION */}
         <LoveLetterSection />
-
-        {/* 4. 16 REASONS WHY YOU'RE SPECIAL */}
-        <ReasonsSection
-          reasons={reasons}
-          onRestoreReasons={(original) => setReasons(original)}
-        />
-
-        {/* 5. MEMORY / PHOTO GALLERY SECTION */}
-        <GallerySection />
 
         {/* 6. INTERACTIVE WISH & CAKE SECTION */}
         <WishCakeSection />
